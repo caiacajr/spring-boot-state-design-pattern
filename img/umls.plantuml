@@ -1,4 +1,4 @@
-@startuml state-desing-pattern
+@startuml state-design-pattern
 class Car {
   - String color
   - String brand
@@ -24,11 +24,11 @@ interface CarState {
   + getStateName() : CarStateType
 }
 
-class ReverseState implements CarState
-class StoppedState implements CarState
-class LowGearState implements CarState
-class MediumGearState implements CarState
-class HighGearState implements CarState
+class Reverse implements CarState
+class Stopped implements CarState
+class LowGear implements CarState
+class MediumGear implements CarState
+class HighGear implements CarState
 
 Car o--> CarStateType : currentStateType
 CarStateType --> CarState : getStateInstance()
@@ -49,11 +49,12 @@ note right of Car
 end note
 
 note right of CarStateType
-  Each enum value implements getStateInstance() to return corresponding CarState instance.
+  Each enum value implements getStateInstance() to return
+  the corresponding CarState instance.
   example:
     REVERSE {
         @Override
-        public CarState getStateInstance() { return new ReverseState(); }
+        public CarState getStateInstance() { return new Reverse(); }
     }
 end note
 @enduml
