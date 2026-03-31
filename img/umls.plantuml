@@ -1,0 +1,59 @@
+@startuml state-desing-pattern
+class Car {
+  - String color
+  - String brand
+  - String model
+  - CarStateType currentStateType
+  + accelerate()
+  + decelerate()
+}
+
+enum CarStateType {
+  REVERSE
+  STOPPED
+  LOW_GEAR
+  MEDIUM_GEAR
+  HIGH_GEAR
+
+  + abstract CarState getStateInstance()
+}
+
+interface CarState {
+  + accelerate(Car car)
+  + decelerate(Car car)
+  + getStateName() : CarStateType
+}
+
+class ReverseState implements CarState
+class StoppedState implements CarState
+class LowGearState implements CarState
+class MediumGearState implements CarState
+class HighGearState implements CarState
+
+Car o--> CarStateType : currentStateType
+CarStateType --> CarState : getStateInstance()
+
+note right of CarState
+  State transition order (linear):
+  Reverse → Stopped → LowGear → MediumGear → HighGear
+  
+  Rules:
+  • From Reverse: can only accelerate (cannot decelerate further)
+  • From HighGear: can only decelerate (cannot accelerate further)
+  • Other states can go to previous or next state
+end note
+
+note right of Car
+  Context class (JPA Entity)
+  Persisted in database
+end note
+
+note right of CarStateType
+  Each enum value implements getStateInstance() to return corresponding CarState instance.
+  example:
+    REVERSE {
+        @Override
+        public CarState getStateInstance() { return new ReverseState(); }
+    }
+end note
+@enduml
