@@ -1,6 +1,6 @@
 package com.example.state_design_pattern.domain.car;
 
-import com.example.state_design_pattern.domain.car.states.CarStateType;
+import com.example.state_design_pattern.domain.StateMachine;
 import com.example.state_design_pattern.dto.CarResponseDTO;
 
 import jakarta.persistence.Column;
@@ -44,9 +44,15 @@ public class Car {
         this.currentStateType = CarStateType.STOPPED;
     }
 
-    public void accelerate() { currentStateType.getStateInstance().accelerate(this); }
+    public void accelerate(StateMachine<CarStateType, CarEventType, Car> sm) {
+        var nextState = sm.handle(currentStateType, CarEventType.ACCELERATE, this);
+        this.currentStateType = nextState;
+    }
 
-    public void decelerate() { currentStateType.getStateInstance().decelerate(this); }
+    public void decelerate(StateMachine<CarStateType, CarEventType, Car> sm) {
+        var nextState = sm.handle(currentStateType, CarEventType.DECELERATE, this);
+        this.currentStateType = nextState;
+    }
 
     public CarResponseDTO toCarResponseDTO() {
         return new CarResponseDTO(id, color, brand, model, currentStateType);
