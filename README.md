@@ -28,6 +28,10 @@ And can either `ACCELERATE` or `DECELERATE` to transition between states.
 
 Instead of using large `if/else` or `switch` blocks, transitions are delegated to a **state machine** configured in Spring.
 
+> [!IMPORTANT]
+> 
+> this is actually the second implementation for this project, the first ones is more junior and classic OOP oriented and can be seen in the branch `OOP`
+
 ### Car Entity
 
 The `Car` entity stores:
@@ -70,7 +74,9 @@ Transitions are stored in a map keyed by `(from_state, event)` with a value `(to
 
 The `action` corresponds to a `Consumer<C>`, which in this project is used for logging just for demonstration purposes.
 
-> Note: The `Consumer<C>` is a functional interface that accepts one argument and returns no result.
+> [!Note]
+>
+> The `Consumer<C>` is a functional interface that accepts one argument and returns no result.
 
 <details>
 <summary> Code Snippet: StateMachine.java </summary>
