@@ -2,10 +2,10 @@
 
 - [Table of Contents](#table-of-contents)
 - [Project Overview](#project-overview)
-  - [Uml Diagram](#uml-diagram)
   - [Car Entity](#car-entity)
 - [State Modeling](#state-modeling)
-  - [CarStateType as Enum + Factory](#carstatetype-as-enum--factory)
+  - [Generic State Machine](#generic-state-machine)
+  - [State Registration](#state-registration)
   - [Implemented Transitions](#implemented-transitions)
 - [API Endpoints](#api-endpoints)
 - [Project Structure](#project-structure)
@@ -24,11 +24,9 @@ The domain models a car transmission behavior where each driving mode is represe
 - `MEDIUM_GEAR`
 - `HIGH_GEAR`
 
-Instead of using large `if/else` or `switch` blocks, transitions are delegated to state classes.
+And can either `ACCELERATE` or `DECELERATE` to transition between states.
 
-### Uml Diagram
-
-![State Design Pattern UML](img/state-design-pattern.svg)
+Instead of using large `if/else` or `switch` blocks, transitions are delegated to a **state machine** configured in Spring.
 
 ### Car Entity
 
@@ -42,24 +40,121 @@ The `Car` entity stores:
 
 When a car is created, it starts in `STOPPED`.
 
-`accelerate()` and `decelerate()` call the current state's behavior:
+`accelerate(stateMachine)` and `decelerate(stateMachine)` delegate to a abstract `StateMachine<CarStateType, CarEventType, Car>` class, following a strategy pattern. :
 
-- `currentStateType.getStateInstance().accelerate(this)`
-- `currentStateType.getStateInstance().decelerate(this)`
+```java
+public void accelerate(StateMachine<CarStateType, CarEventType, Car> sm) {
+    var nextState = sm.handle(currentStateType, CarEventType.ACCELERATE, this);
+    this.currentStateType = nextState;
+}
+
+public void decelerate(StateMachine<CarStateType, CarEventType, Car> sm) {
+    var nextState = sm.handle(currentStateType, CarEventType.DECELERATE, this);
+    this.currentStateType = nextState;
+}
+```
 
 ## State Modeling
 
-### CarStateType as Enum + Factory
+### Generic State Machine
 
-`CarStateType` is intentionally used for two roles:
+The core implementation lives in [`src/main/java/com/example/state_design_pattern/domain/StateMachine.java`](state-design-pattern/src/main/java/com/example/state_design_pattern/domain/StateMachine.java).
 
-1. **Persisted identity**
-   - The current state is stored directly in the database as an enum value.
+It is a generic, enum-based state machine with three type parameters:
 
-2. **Behavior factory**
-   - Each enum constant returns its runtime `CarState` implementation via `getStateInstance()`.
+1. `S` for state
+2. `E` for event
+3. `C` for context
 
-This keeps persistence simple and behavior polymorphic, and since the `CarState` implementations are stateless and simple, keeping `enum-as-factory` is pure and simple.
+Transitions are stored in a map keyed by `(from_state, event)` with a value `(to_state, action)`. If a transition is missing, the machine throws `InvalidTransition`.
+
+The `action` corresponds to a `Consumer<C>`, which in this project is used for logging just for demonstration purposes.
+
+> Note: The `Consumer<C>` is a functional interface that accepts one argument and returns no result.
+
+<details>
+<summary> Code Snippet: StateMachine.java </summary>
+
+```java
+public class StateMachine<S extends Enum<S>, E extends Enum<E>, C> {
+
+    public record TransitionKey<S, E>(S state, E event) {}
+
+    public record TransitionValue<S, C>(S state, Consumer<C> action) {}
+
+    private final Map<TransitionKey<S, E>, TransitionValue<S, C>> transitions = new HashMap<>();
+
+    public StateMachine<S, E, C> addTransition(S state, E event, S nextState, Consumer<C> action) {
+        transitions.put(new TransitionKey<>(state, event),
+                new TransitionValue<>(nextState, action));
+        return this;
+    }
+
+    public TransitionValue<S, C> getTransition(S state, E event) {
+        var transition = transitions.get(new TransitionKey<>(state, event));
+        if (transition == null) {
+            throw new InvalidTransition(
+                    "No transition found for state: " + state + " and event: " + event);
+        }
+        return transition;
+    }
+
+    public S handle(S state, E event, C context) {
+        var transition = getTransition(state, event);
+        transition.action().accept(context);
+        return transition.state();
+    }
+}
+
+```
+
+</details>
+
+### State Registration
+
+The car state graph is configured in [`CarStateMachineConfig`](state-design-pattern/src/main/java/com/example/state_design_pattern/configuration/CarStateMachineConfig.java).
+
+<details>
+<summary> Code Snippet: CarStateMachineConfig.java </summary>
+
+```java
+@Configuration
+@Slf4j
+public class CarStateMachineConfig {
+
+    @Bean
+    public StateMachine<CarStateType, CarEventType, Car> carStateMachine() {
+        StateMachine<CarStateType, CarEventType, Car> sm = new StateMachine<>();
+
+        sm = addAccelerateTransitions(sm);
+        sm = addDecelerateTransitions(sm);
+        sm = addEdgeCaseTransitions(sm);
+
+        return sm;
+    }
+
+    private StateMachine<CarStateType, CarEventType, Car> addAccelerateTransitions(
+            StateMachine<CarStateType, CarEventType, Car> sm) {
+
+        return sm.addTransition(REVERSE, ACCELERATE, STOPPED, (car) -> {
+            log.info("Accelerating from reverse to stopped");
+        ...
+    }
+    
+    ...
+}
+
+```
+
+</details>
+
+
+That configuration registers all valid transitions for `CarStateType` and `CarEventType` and exposes the machine as a **Spring bean**.
+
+`CarStateType` remains the persisted state identity in the database, while `CarEventType` models the input events:
+
+- `ACCELERATE`
+- `DECELERATE`
 
 ### Implemented Transitions
 
@@ -69,22 +164,22 @@ Linear transition order:
 
 Transition rules in this implementation:
 
-- `REVERSE`: can only accelerate to `STOPPED`; decelerate does nothing.
+- `REVERSE`: accelerate to `STOPPED`; decelerate stays in `REVERSE`.
 - `STOPPED`: accelerate to `LOW_GEAR`, decelerate to `REVERSE`.
 - `LOW_GEAR`: accelerate to `MEDIUM_GEAR`, decelerate to `STOPPED`.
 - `MEDIUM_GEAR`: accelerate to `HIGH_GEAR`, decelerate to `LOW_GEAR`.
-- `HIGH_GEAR`: decelerate to `MEDIUM_GEAR`; accelerate does nothing.
+- `HIGH_GEAR`: decelerate to `MEDIUM_GEAR`; accelerate stays in `HIGH_GEAR`.
 
 ## API Endpoints
 
 Base URL (with context path): `http://localhost:8080/api`
 
-| Method | Endpoint                 | Description                          |
-|--------|--------------------------|--------------------------------------|
-| GET    | `/car`                   | List all cars                        |
-| POST   | `/car`                   | Create a new car (starts in STOPPED) |
-| POST   | `/car/{id}/accelerate`   | Move one state forward               |
-| POST   | `/car/{id}/decelerate`   | Move one state backward              |
+| Method | Endpoint               | Description                          |
+|--------|------------------------|--------------------------------------|
+| GET    | `/car`                 | List all cars                        |
+| POST   | `/car`                 | Create a new car (starts in STOPPED) |
+| POST   | `/car/{id}/accelerate` | Move one state forward               |
+| POST   | `/car/{id}/decelerate` | Move one state backward              |
 
 H2 Console:
 
@@ -101,7 +196,7 @@ Workspace root:
 ```text
 .
 ├── img/
-│   ├── state-desing-pattern.svg
+│   ├── state-design-pattern.svg
 │   └── umls.plantuml
 ├── state-design-pattern/
 │   └── ... Spring Boot project
@@ -118,20 +213,25 @@ state-design-pattern/
 ├── src/
 │   ├── main/
 │   │   ├── java/com/example/state_design_pattern/
+│   │   │   ├── StateDesignPatternApplication.java
+│   │   │   ├── configuration/
+│   │   │   │   └── CarStateMachineConfig.java
 │   │   │   ├── controller/CarController.java
-│   │   │   ├── domain/car/
-│   │   │   │   ├── Car.java
-│   │   │   │   └── states/
-│   │   │   │       ├── CarState.java
-│   │   │   │       ├── CarStateType.java
-│   │   │   │       ├── Reverse.java
-│   │   │   │       ├── Stopped.java
-│   │   │   │       ├── LowGear.java
-│   │   │   │       ├── MediumGear.java
-│   │   │   │       └── HighGear.java
+│   │   │   ├── domain/
+│   │   │   │   ├── StateMachine.java
+│   │   │   │   └── car/
+│   │   │   │       ├── Car.java
+│   │   │   │       ├── CarEventType.java
+│   │   │   │       └── CarStateType.java
 │   │   │   ├── dto/
+│   │   │   │   ├── CarPostRequestDTO.java
+│   │   │   │   └── CarResponseDTO.java
+│   │   │   ├── exception/
+│   │   │   │   └── InvalidTransition.java
 │   │   │   ├── repository/
+│   │   │   │   └── CarRepository.java
 │   │   │   └── service/
+│   │   │       └── CarService.java
 │   │   └── resources/
 │   │       ├── application.yaml
 │   │       └── db/migration/
