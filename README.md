@@ -293,12 +293,14 @@ state-design-pattern/
 │   │   ├── java/com/example/state_design_pattern/
 │   │   │   ├── StateDesignPatternApplication.java
 │   │   │   ├── configuration/
-│   │   │   │   └── CarStateMachineConfig.java
+│   │   │   │   ├── CarStateMachineConfig.java
+│   │   │   │   └── CarStateMachinePostProcessor.java
 │   │   │   ├── controller/CarController.java
 │   │   │   ├── domain/
 │   │   │   │   ├── StateMachine.java
 │   │   │   │   └── car/
 │   │   │   │       ├── Car.java
+│   │   │   │       ├── CarStateMachine.java
 │   │   │   │       ├── CarEventType.java
 │   │   │   │       └── CarStateType.java
 │   │   │   ├── dto/
