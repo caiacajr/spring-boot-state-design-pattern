@@ -6,6 +6,8 @@
 - [State Modeling](#state-modeling)
   - [Generic State Machine](#generic-state-machine)
   - [State Registration](#state-registration)
+    - [CarStateMachine.java](#carstatemachinejava)
+    - [CarStateMachinePostProcessor.java](#carstatemachinepostprocessorjava)
   - [Implemented Transitions](#implemented-transitions)
 - [API Endpoints](#api-endpoints)
 - [Project Structure](#project-structure)
@@ -26,11 +28,11 @@ The domain models a car transmission behavior where each driving mode is represe
 
 And can either `ACCELERATE` or `DECELERATE` to transition between states.
 
-Instead of using large `if/else` or `switch` blocks, transitions are delegated to a **state machine** configured in Spring.
+Instead of using large `if/else` or `switch` blocks, transitions are delegated to a **state machine** configured in Spring with automatic transition registration.
 
 > [!IMPORTANT]
 > 
-> this is actually the second implementation for this project, the first ones is more junior and classic OOP oriented and can be seen in the branch `OOP`
+> this is actually the third implementation for this project, the first one can be seen in branch `OOP` and the second one in branch `SM` (state machine implementation with manual transition registration)
 
 ### Car Entity
 
@@ -118,49 +120,119 @@ public class StateMachine<S extends Enum<S>, E extends Enum<E>, C> {
 
 ### State Registration
 
-The car state graph is configured in [`CarStateMachineConfig`](state-design-pattern/src/main/java/com/example/state_design_pattern/configuration/CarStateMachineConfig.java).
+**First** we create a `CarStateMachine` class that extends the generic `StateMachine<CarStateType, CarEventType, Car>` and that also defines the transitions.
 
-<details>
-<summary> Code Snippet: CarStateMachineConfig.java </summary>
+#### CarStateMachine.java
+
+```java
+package com.example.state_design_pattern.domain.car;
+
+public class CarStateMachine extends StateMachine<CarStateType, CarEventType, Car> {
+
+    /** Concrete action interface */
+    @FunctionalInterface
+    public interface Action extends Consumer<Car> {}
+
+    /**
+     * An annotation for defining transitions in the car state machine. Must be used
+     * on a Action field of this class.
+     */
+    @Target(ElementType.FIELD)
+    @Retention(RetentionPolicy.RUNTIME)
+    @Repeatable(Transitions.class)
+    public @interface Transition {
+        CarStateType from();
+
+        CarEventType on();
+
+        CarStateType to();
+    }
+
+    /** The container annotation for the repeatable {@link Transition} annotation */
+    @Target(ElementType.FIELD)
+    @Retention(RetentionPolicy.RUNTIME)
+    public @interface Transitions { Transition[] value(); }
+
+    @Transition(from = REVERSE, on = ACCELERATE, to = STOPPED)
+    private Action accelerateFromReverse = (car) -> {
+        System.out.println("Accelerating %d from reverse to stopped".formatted(car.getId()));
+    };
+
+    @Transition(from = STOPPED, on = ACCELERATE, to = LOW_GEAR)
+    private Action accelerateFromStopped = (car) -> {
+        System.out.println("Accelerating %d from stopped to low gear".formatted(car.getId()));
+    };
+
+    // ... other transitions defined similarly
+}
+```
+
+we also register it as a bean on the configuration class `CarStateMachineConfig`:
 
 ```java
 @Configuration
-@Slf4j
 public class CarStateMachineConfig {
-
     @Bean
-    public StateMachine<CarStateType, CarEventType, Car> carStateMachine() {
-        StateMachine<CarStateType, CarEventType, Car> sm = new StateMachine<>();
-
-        sm = addAccelerateTransitions(sm);
-        sm = addDecelerateTransitions(sm);
-        sm = addEdgeCaseTransitions(sm);
-
-        return sm;
-    }
-
-    private StateMachine<CarStateType, CarEventType, Car> addAccelerateTransitions(
-            StateMachine<CarStateType, CarEventType, Car> sm) {
-
-        return sm.addTransition(REVERSE, ACCELERATE, STOPPED, (car) -> {
-            log.info("Accelerating from reverse to stopped");
-        ...
-    }
-    
-    ...
+    CarStateMachine carStateMachine() { return new CarStateMachine(); }
 }
-
 ```
 
-</details>
+#### CarStateMachinePostProcessor.java
 
+In order to register the transitions automatically using the `@Transition`, we will use a `BeanPostProcessor` to scan the `CarStateMachine` class for fields annotated with `@Transition` and register them in the state machine:
 
-That configuration registers all valid transitions for `CarStateType` and `CarEventType` and exposes the machine as a **Spring bean**.
+```java
+@Slf4j
+@Component
+public class CarStateMachinePostProcessor implements BeanPostProcessor {
 
-`CarStateType` remains the persisted state identity in the database, while `CarEventType` models the input events:
+    @Override
+    public Object postProcessAfterInitialization(Object bean, String beanName)
+            throws BeansException {
 
-- `ACCELERATE`
-- `DECELERATE`
+        if (bean instanceof CarStateMachine carSM) {
+            Field[] fields = carSM.getClass().getDeclaredFields();
+
+            for (var field : fields) {
+                if (!field.isAnnotationPresent(CarStateMachine.Transition.class)) {
+                    continue;
+                }
+                CarStateMachine.Transition[] transitions = field
+                        .getAnnotationsByType(CarStateMachine.Transition.class);
+
+                for (var transition : transitions) {
+                    log.info(
+                            "Registering transition: from {} on {} to {} with action {}",
+                            transition.from(),
+                            transition.on(),
+                            transition.to(),
+                            field.getName());
+                    try {
+                        field.setAccessible(true);
+
+                        if (field.get(bean) instanceof CarStateMachine.Action action) {
+                            carSM.addTransition(
+                                    transition.from(),
+                                    transition.on(),
+                                    transition.to(),
+                                    action);
+                        } else {
+                            throw new IllegalArgumentException(
+                                    "Field %s is not of type Action".formatted(field.getName()));
+                        }
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                        throw new RuntimeException(
+                                "Error registering transition: " + e.getMessage(), e);
+                    }
+                }
+            }
+        }
+
+        return bean;
+    }
+}
+```
 
 ### Implemented Transitions
 
@@ -221,12 +293,14 @@ state-design-pattern/
 │   │   ├── java/com/example/state_design_pattern/
 │   │   │   ├── StateDesignPatternApplication.java
 │   │   │   ├── configuration/
-│   │   │   │   └── CarStateMachineConfig.java
+│   │   │   │   ├── CarStateMachineConfig.java
+│   │   │   │   └── CarStateMachinePostProcessor.java
 │   │   │   ├── controller/CarController.java
 │   │   │   ├── domain/
 │   │   │   │   ├── StateMachine.java
 │   │   │   │   └── car/
 │   │   │   │       ├── Car.java
+│   │   │   │       ├── CarStateMachine.java
 │   │   │   │       ├── CarEventType.java
 │   │   │   │       └── CarStateType.java
 │   │   │   ├── dto/
