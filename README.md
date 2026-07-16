@@ -28,11 +28,11 @@ The domain models a car transmission behavior where each driving mode is represe
 
 And can either `ACCELERATE` or `DECELERATE` to transition between states.
 
-Instead of using large `if/else` or `switch` blocks, transitions are delegated to a **state machine** configured in Spring.
+Instead of using large `if/else` or `switch` blocks, transitions are delegated to a **state machine** configured in Spring with automatic transition registration.
 
 > [!IMPORTANT]
 > 
-> this is actually the second implementation for this project, the first ones is more junior and classic OOP oriented and can be seen in the branch `OOP`
+> this is actually the third implementation for this project, the first one can be seen in branch `OOP` and the second one in branch `SM` (state machine implementation with manual transition registration)
 
 ### Car Entity
 
