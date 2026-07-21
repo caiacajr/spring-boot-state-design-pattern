@@ -1,6 +1,7 @@
 package com.example.state_design_pattern.domain.car;
 
-import com.example.state_design_pattern.domain.StateMachine;
+import com.example.state_design_pattern.domain.car.events.Accelerate;
+import com.example.state_design_pattern.domain.car.events.Decelerate;
 import com.example.state_design_pattern.dto.CarResponseDTO;
 
 import jakarta.persistence.Column;
@@ -44,13 +45,27 @@ public class Car {
         this.currentStateType = CarStateType.STOPPED;
     }
 
-    public void accelerate(StateMachine<CarStateType, CarEventType, Car> sm) {
-        var nextState = sm.handle(currentStateType, CarEventType.ACCELERATE, this);
+    /**
+     * Receives an car state machine and and accelerate event. Updates it's own
+     * state
+     * 
+     * @param sm    CarStateMachine
+     * @param event Accelerate event
+     */
+    public void accelerate(CarStateMachine sm, Accelerate event) {
+        var nextState = sm.handle(currentStateType, event, this);
         this.currentStateType = nextState;
     }
 
-    public void decelerate(StateMachine<CarStateType, CarEventType, Car> sm) {
-        var nextState = sm.handle(currentStateType, CarEventType.DECELERATE, this);
+    /**
+     * Receives an car state machine and and decelerate event. Updates it's own
+     * state
+     * 
+     * @param sm    CarStateMachine
+     * @param event Decelerate event
+     */
+    public void decelerate(CarStateMachine sm, Decelerate event) {
+        var nextState = sm.handle(currentStateType, event, this);
         this.currentStateType = nextState;
     }
 
