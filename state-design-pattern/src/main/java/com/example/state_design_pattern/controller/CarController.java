@@ -50,20 +50,24 @@ public class CarController {
     }
 
     @PostMapping("/{id}/accelerate")
-    public ResponseEntity<CarResponseDTO> accelerateCar(@PathVariable Long id) {
+    public ResponseEntity<CarResponseDTO> accelerateCar(
+            @PathVariable Long id,
+            @RequestBody String street) {
         log.info("request receive to accelerate car with id: {}", id);
 
-        var car = service.accelerateCar(id);
+        var car = service.accelerateCar(id, street);
         var response = car.toCarResponseDTO();
 
         return ResponseEntity.ok(response);
     }
 
     @PostMapping("/{id}/decelerate")
-    public ResponseEntity<CarResponseDTO> decelerateCar(@PathVariable Long id) {
+    public ResponseEntity<CarResponseDTO> decelerateCar(
+            @PathVariable Long id,
+            @RequestBody Integer streetMaxSpeed) {
         log.info("request receive to decelerate car with id: {}", id);
 
-        var car = service.decelerateCar(id);
+        var car = service.decelerateCar(id, streetMaxSpeed);
         var response = car.toCarResponseDTO();
 
         return ResponseEntity.ok(response);
