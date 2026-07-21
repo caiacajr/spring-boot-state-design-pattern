@@ -1,17 +1,20 @@
 package com.example.state_design_pattern.configuration;
 
-import static com.example.state_design_pattern.domain.car.CarEventType.ACCELERATE;
-import static com.example.state_design_pattern.domain.car.CarEventType.DECELERATE;
 import static com.example.state_design_pattern.domain.car.CarStateType.HIGH_GEAR;
 import static com.example.state_design_pattern.domain.car.CarStateType.LOW_GEAR;
 import static com.example.state_design_pattern.domain.car.CarStateType.MEDIUM_GEAR;
 import static com.example.state_design_pattern.domain.car.CarStateType.REVERSE;
 import static com.example.state_design_pattern.domain.car.CarStateType.STOPPED;
 
+import java.util.function.BiConsumer;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import com.example.state_design_pattern.domain.car.Car;
 import com.example.state_design_pattern.domain.car.CarStateMachine;
+import com.example.state_design_pattern.domain.car.events.Accelerate;
+import com.example.state_design_pattern.domain.car.events.Decelerate;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -30,41 +33,65 @@ public class CarStateMachineConfig {
         return sm;
     }
 
+    /** Action for accelerating a car */
+    @Bean
+    BiConsumer<Car, Accelerate> accelerateAction() {
+        return (car, event) -> {
+            log.info("Car " + car.getId() + " accelerating on street: " + event.street());
+        };
+    }
+
+    /** Action for decelerating a car */
+    @Bean
+    BiConsumer<Car, Decelerate> decelerateAction() {
+        return (car, event) -> {
+            if (event.streetMaxSpeed() < 0)
+                log.info("Negative speed ?");
+            else
+                log.info("Car " + car.getId() + " decelerating to max speed: "
+                        + event.streetMaxSpeed());
+        };
+    }
+
+    /** Action for when a car can't accelerate more */
+    private BiConsumer<Car, Accelerate> cantAccelerateMore() {
+        return (car, event) -> {
+            log.info("Car " + car.getId() + " can't accelerate more, already in high gear");
+        };
+    }
+
+    /** Action for when a car can't decelerate more */
+    private BiConsumer<Car, Decelerate> cantDecelerateMore() {
+        return (car, event) -> {
+            log.info("Car " + car.getId() + " can't decelerate more, already in reverse");
+        };
+    }
+
     private void addAccelerateTransitions(
             CarStateMachine sm) {
 
-        sm.addTransition(REVERSE, ACCELERATE, STOPPED, (car) -> {
-            log.info("Accelerating from reverse to stopped");
-        }).addTransition(STOPPED, ACCELERATE, LOW_GEAR, (car) -> {
-            log.info("Accelerating from stopped to low gear");
-        }).addTransition(LOW_GEAR, ACCELERATE, MEDIUM_GEAR, (car) -> {
-            log.info("Accelerating from low gear to medium gear");
-        }).addTransition(MEDIUM_GEAR, ACCELERATE, HIGH_GEAR, (car) -> {
-            log.info("Accelerating from medium gear to high gear");
-        });
+        sm.addTransition(REVERSE, Accelerate.class, STOPPED, accelerateAction())
+                .addTransition(STOPPED, Accelerate.class, LOW_GEAR,
+                        accelerateAction())
+                .addTransition(LOW_GEAR, Accelerate.class, MEDIUM_GEAR,
+                        accelerateAction())
+                .addTransition(MEDIUM_GEAR, Accelerate.class, HIGH_GEAR,
+                        accelerateAction());
     }
 
     private void addDecelerateTransitions(
             CarStateMachine sm) {
 
-        sm.addTransition(HIGH_GEAR, DECELERATE, MEDIUM_GEAR, (car) -> {
-            log.info("Decelerating from high gear to medium gear");
-        }).addTransition(MEDIUM_GEAR, DECELERATE, LOW_GEAR, (car) -> {
-            log.info("Decelerating from medium gear to low gear");
-        }).addTransition(LOW_GEAR, DECELERATE, STOPPED, (car) -> {
-            log.info("Decelerating from low gear to stopped");
-        }).addTransition(STOPPED, DECELERATE, REVERSE, (car) -> {
-            log.info("Decelerating from stopped to reverse");
-        });
+        sm.addTransition(HIGH_GEAR, Decelerate.class, MEDIUM_GEAR, decelerateAction())
+                .addTransition(MEDIUM_GEAR, Decelerate.class, LOW_GEAR, decelerateAction())
+                .addTransition(LOW_GEAR, Decelerate.class, STOPPED, decelerateAction())
+                .addTransition(STOPPED, Decelerate.class, REVERSE, decelerateAction());
     }
 
     private void addEdgeCaseTransitions(
             CarStateMachine sm) {
 
-        sm.addTransition(REVERSE, DECELERATE, REVERSE, (car) -> {
-            log.info("Can't decelerate beyond reverse, staying in reverse");
-        }).addTransition(HIGH_GEAR, ACCELERATE, HIGH_GEAR, (car) -> {
-            log.info("Can't accelerate beyond high gear, staying in high gear");
-        });
+        sm.addTransition(REVERSE, Decelerate.class, REVERSE, cantDecelerateMore())
+                .addTransition(HIGH_GEAR, Accelerate.class, HIGH_GEAR, cantAccelerateMore());
     }
 }
