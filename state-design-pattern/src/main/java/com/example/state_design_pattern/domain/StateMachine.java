@@ -16,7 +16,7 @@ import com.example.state_design_pattern.exception.InvalidTransition;
  */
 public class StateMachine<S extends Enum<S>, E extends Enum<E>, C> {
 
-    public record TransitionKey<S, E>(S state, E event) {}
+    public record TransitionKey<A, E>(A state, E event) {}
 
     public record TransitionValue<S, C>(S state, Consumer<C> action) {}
 
