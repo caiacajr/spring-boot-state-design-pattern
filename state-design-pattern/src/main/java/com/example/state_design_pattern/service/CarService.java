@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 
 import com.example.state_design_pattern.domain.car.Car;
 import com.example.state_design_pattern.domain.car.CarStateMachine;
+import com.example.state_design_pattern.domain.car.events.Accelerate;
+import com.example.state_design_pattern.domain.car.events.Decelerate;
 import com.example.state_design_pattern.repository.CarRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -25,15 +27,15 @@ public class CarService {
 
     public Car saveCar(Car car) { return repository.save(car); }
 
-    public Car accelerateCar(Long id) {
+    public Car accelerateCar(Long id, String street) {
         var car = findCarByIdOrThrow(id);
-        car.accelerate(sm);
+        car.accelerate(sm, new Accelerate(street));
         return repository.save(car);
     }
 
-    public Car decelerateCar(Long id) {
+    public Car decelerateCar(Long id, Integer streetMaxSpeed) {
         var car = findCarByIdOrThrow(id);
-        car.decelerate(sm);
+        car.decelerate(sm, new Decelerate(streetMaxSpeed));
         return repository.save(car);
     }
 
