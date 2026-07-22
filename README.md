@@ -100,7 +100,8 @@ Transitions are stored in a map keyed by `(from_state, Class<event>)` with a val
 
 The `action` corresponds to a `BiConsumer<C, Event>`, which in this project is used for logging just for demonstration purposes.
 
-> [!Note]: The `BiConsumer<C, E>` is a functional interface that accepts two arguments and returns no result.
+> [!NOTE]
+> The `BiConsumer<C, E>` is a functional interface that accepts two arguments and returns no result.
 >
 > Also Notice that the action receives a event of the same type of the associated key.  
 
@@ -398,7 +399,7 @@ On Windows PowerShell/cmd:
 3. Access the API at `http://localhost:8080/api/car`.
 4. Test endpoints with Postman/Insomnia or Swagger UI at `http://localhost:8080/api/swagger-ui.html`.
 
-> Note:
+> [!Note]
 > The app uses in-memory H2 with Flyway migrations (`V1` schema + `V2` seed data), so one car is preloaded at startup.
 
 ## Example Usage
