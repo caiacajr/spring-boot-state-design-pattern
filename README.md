@@ -154,7 +154,7 @@ public <E> StateMachine<S, C> addTransition(S state, Class<E> eventType, S nextS
 }
 ```
 
-**Notice** that now, we **can't add** a `transition(S, Class<E1>)->(S, E2, C)` where `E1 != E2`, ensuring that the event type in the key is the same as the event type in the value.
+**Notice** that now, we **can't add** a `transition(S, Class<E1>)->(S, E2, C)` where `E1 != E2` (We can't even call the method when is the case because of the generic method definition), ensuring that the event type in the key is the same as the event type in the value.
 
 Also **notice** that we are **wrapping the action** in a *lambda* that casts the event to the correct type, so we can store it as an `Object` in the map, but still having `type safety and expected behavior when retrieving it.`
 
