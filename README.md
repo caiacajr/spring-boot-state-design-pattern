@@ -3,8 +3,13 @@
 - [Table of Contents](#table-of-contents)
 - [Project Overview](#project-overview)
   - [Car Entity](#car-entity)
+  - [Event Objects](#event-objects)
 - [State Modeling](#state-modeling)
   - [Generic State Machine](#generic-state-machine)
+    - [Key, Value and Transitions map](#key-value-and-transitions-map)
+    - [Adding a transition](#adding-a-transition)
+    - [Retrieving a transition](#retrieving-a-transition)
+    - [Handling a transition](#handling-a-transition)
   - [State Registration](#state-registration)
   - [Implemented Transitions](#implemented-transitions)
 - [API Endpoints](#api-endpoints)
@@ -28,6 +33,11 @@ And can either `ACCELERATE` or `DECELERATE` to transition between states.
 
 Instead of using large `if/else` or `switch` blocks, transitions are delegated to a **state machine** configured in Spring.
 
+> [!IMPORTANT]
+> This implementation differs from the others because of the **rich** characteristics of **Events**.
+> 
+> The **difference** now is that each `event can have associated parameters`, allowing the **transitions** to have access not only to a common context object, but also event parameters.  
+
 ### Car Entity
 
 The `Car` entity stores:
@@ -40,18 +50,39 @@ The `Car` entity stores:
 
 When a car is created, it starts in `STOPPED`.
 
-`accelerate(stateMachine)` and `decelerate(stateMachine)` delegate to a abstract `StateMachine<CarStateType, CarEventType, Car>` class, following a strategy pattern. :
+`accelerate(stateMachine, accelerateEvent)` and `decelerate(stateMachine, decelerateEvent)` delegate to a abstract `StateMachine<CarStateType, CarEventType, Car>` class, as following:
 
 ```java
-public void accelerate(StateMachine<CarStateType, CarEventType, Car> sm) {
-    var nextState = sm.handle(currentStateType, CarEventType.ACCELERATE, this);
+public void accelerate(CarStateMachine sm, Accelerate event) {
+    var nextState = sm.handle(currentStateType, event, this);
     this.currentStateType = nextState;
 }
+public void decelerate(CarStateMachine sm, Decelerate event) {
+    var nextState = sm.handle(currentStateType, event, this);
+    this.currentStateType = nextState;
+}
+```
 
-public void decelerate(StateMachine<CarStateType, CarEventType, Car> sm) {
-    var nextState = sm.handle(currentStateType, CarEventType.DECELERATE, this);
-    this.currentStateType = nextState;
-}
+### Event Objects
+
+As already mentioned, the **Events** are now **rich objects** that can carry parameters, not enums anymore.
+
+The events are:
+```java
+/**
+ * Represents an event that triggers the car to accelerate.
+ * 
+ * @param street The street on which the car is accelerating.
+ */
+public record Accelerate(String street) {}
+
+/**
+ * Represents an event that triggers the car to decelerate.
+ * 
+ * @param streetMaxSpeed The maximum speed of the street on which the car is
+ *                       decelerating.
+ */
+public record Decelerate(Integer streetMaxSpeed) {}
 ```
 
 ## State Modeling
