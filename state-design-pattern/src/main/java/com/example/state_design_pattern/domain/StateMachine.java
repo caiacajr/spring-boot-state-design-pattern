@@ -29,7 +29,7 @@ public class StateMachine<S extends Enum<S>, C> {
      * @param eventType The class of the event that triggers the transition.
      * @param nextState The state to transition to.
      * @param action    The action to execute when the transition is triggered.
-     * @return
+     * @return this
      */
     public <E> StateMachine<S, C> addTransition(S state, Class<E> eventType, S nextState,
             BiConsumer<C, E> action) {
@@ -41,7 +41,7 @@ public class StateMachine<S extends Enum<S>, C> {
     }
 
     /**
-     * Retrieves the transition value for a given state and event.
+     * Retrieves the {@link TransitionValue} for a given state and event.
      * 
      * @param <E>   The type of the event.
      * @param state The state to come from.
