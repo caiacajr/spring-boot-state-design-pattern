@@ -32,8 +32,6 @@ Each approach is implemented in a different branch, listed here in order of impl
     @Transition(from = {STOPPED, IDLE}, on = ACCELERATE, to = MOVING)
     Consumer<Car> accelerateFromReverse(Car car) { ... }
     ```
-  - An advantage of this approach is that we could use the same method for multiple transitions, and not multiple instances of the same method (thanks to the `@Bean` and `@Configuration` from Spring).
-  - Another advantage is that the 
 - `Guards`: The current implementation uses only a BiConsumer<C, E> as an **action**, but we could extend it to use another BiConsumer<C, E> as a **guard** (even though we could put the guard logic inside the action, but it's preferable to separate them).
 - `Hierarchically nested states`: The current implementation does not support nested states, but allowing that would be a real step up.
   - As a reference for what I'm saying, see [wikipedia](https://en.wikipedia.org/wiki/UML_state_machine#Hierarchically_nested_states).
