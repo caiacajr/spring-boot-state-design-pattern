@@ -174,12 +174,12 @@ Transition rules in this implementation:
 
 Base URL (with context path): `http://localhost:8080/api`
 
-| Method | Endpoint               | Description                          |
-|--------|------------------------|--------------------------------------|
-| GET    | `/car`                 | List all cars                        |
-| POST   | `/car`                 | Create a new car (starts in STOPPED) |
-| POST   | `/car/{id}/accelerate` | Move one state forward               |
-| POST   | `/car/{id}/decelerate` | Move one state backward              |
+| Method | Endpoint               | Description                          | Body                                              |
+|--------|------------------------|--------------------------------------|---------------------------------------------------|
+| GET    | `/car`                 | List all cars                        |                                                   |
+| POST   | `/car`                 | Create a new car (starts in STOPPED) |                                                   |
+| POST   | `/car/{id}/accelerate` | Move one state forward               |A string just to represent the street the car is in|
+| POST   | `/car/{id}/decelerate` | Move one state backward              |A number to represent the street max speed         |
 
 H2 Console:
 
@@ -215,13 +215,16 @@ state-design-pattern/
 │   │   ├── java/com/example/state_design_pattern/
 │   │   │   ├── StateDesignPatternApplication.java
 │   │   │   ├── configuration/
-│   │   │   │   └── CarStateMachineConfig.java
+│   │   │   │   └── CarStateMachineConfig.java # Define transitions
 │   │   │   ├── controller/CarController.java
 │   │   │   ├── domain/
-│   │   │   │   ├── StateMachine.java
+│   │   │   │   ├── StateMachine.java # Generic state machine
 │   │   │   │   └── car/
+│   │   │   │       ├── events/ # Record event objects
+│   │   │   │       │   ├── Accelerate.java
+│   │   │   │       │   └── Decelerate.java
 │   │   │   │       ├── Car.java
-│   │   │   │       ├── CarEventType.java
+│   │   │   │       ├── CarStateMachine.java # Car-specific state machine
 │   │   │   │       └── CarStateType.java
 │   │   │   ├── dto/
 │   │   │   │   ├── CarPostRequestDTO.java
@@ -285,10 +288,16 @@ Content-Type: application/json
 
 ```http
 POST http://localhost:8080/api/car/1/accelerate
+Content-Type: application/json
+
+"Street Fighter"
 ```
 
 4. Decelerate car `1`
 
 ```http
 POST http://localhost:8080/api/car/1/decelerate
+Content-Type: application/json
+
+50
 ```
