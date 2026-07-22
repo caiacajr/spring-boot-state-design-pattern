@@ -91,55 +91,116 @@ public record Decelerate(Integer streetMaxSpeed) {}
 
 The core implementation lives in [`src/main/java/com/example/state_design_pattern/domain/StateMachine.java`](state-design-pattern/src/main/java/com/example/state_design_pattern/domain/StateMachine.java).
 
-It is a generic, enum-based state machine with three type parameters:
+It is a generic, enum-based state machine with two type parameters (before a enum for events where considered):
 
-1. `S` for state
-2. `E` for event
-3. `C` for context
+1. `S` for state (Enum)
+2. `C` for context (Car in this project)
 
-Transitions are stored in a map keyed by `(from_state, event)` with a value `(to_state, action)`. If a transition is missing, the machine throws `InvalidTransition`.
+Transitions are stored in a map keyed by `(from_state, Class<event>)` with a value `(to_state, action)`. If a transition is missing, the machine throws `InvalidTransition`.
 
-The `action` corresponds to a `Consumer<C>`, which in this project is used for logging just for demonstration purposes.
+The `action` corresponds to a `BiConsumer<C, Event>`, which in this project is used for logging just for demonstration purposes.
 
-> Note: The `Consumer<C>` is a functional interface that accepts one argument and returns no result.
+> [!Note]: The `BiConsumer<C, E>` is a functional interface that accepts two arguments and returns no result.
+>
+> Also Notice that the action receives a event of the same type of the associated key.  
 
-<details>
-<summary> Code Snippet: StateMachine.java </summary>
+#### Key, Value and Transitions map
 
 ```java
-public class StateMachine<S extends Enum<S>, E extends Enum<E>, C> {
+/**
+ * A generic state machine implementation that allows for defining states,
+ * events, and transitions.
+ * 
+ * @param <S> The type of the state, which must be an enum.
+ * @param <C> The type of the context, can be any object.
+ */
+public class StateMachine<S extends Enum<S>, C> {
 
-    public record TransitionKey<S, E>(S state, E event) {}
+    public record TransitionKey<A, E>(A state, E event) {}
 
-    public record TransitionValue<S, C>(S state, Consumer<C> action) {}
+    public record TransitionValue<S, E, C>(S state, BiConsumer<C, E> action) {}
 
-    private final Map<TransitionKey<S, E>, TransitionValue<S, C>> transitions = new HashMap<>();
+    private final Map<TransitionKey<S, Class<?>>, TransitionValue<S, Object, C>> transitions = new HashMap<>();
 
-    public StateMachine<S, E, C> addTransition(S state, E event, S nextState, Consumer<C> action) {
-        transitions.put(new TransitionKey<>(state, event),
-                new TransitionValue<>(nextState, action));
-        return this;
-    }
-
-    public TransitionValue<S, C> getTransition(S state, E event) {
-        var transition = transitions.get(new TransitionKey<>(state, event));
-        if (transition == null) {
-            throw new InvalidTransition(
-                    "No transition found for state: " + state + " and event: " + event);
-        }
-        return transition;
-    }
-
-    public S handle(S state, E event, C context) {
-        var transition = getTransition(state, event);
-        transition.action().accept(context);
-        return transition.state();
-    }
+    // continues ...
 }
-
 ```
 
-</details>
+Notice that the Map key receives a `Class<?>` for the event type, while the value receives a `Object` as the event.
+
+But before we said that this `Object` value should be the **same type of** the `Class<?>` in the key, and the way to ensure that is by defining methods for adding and retrieving transitions that only allows this logic:
+
+#### Adding a transition
+
+```java
+/**
+ * Adds a transition to the state machine.
+ * 
+ * @param <E>       The type of the event.
+ * @param state     The state to come from.
+ * @param eventType The class of the event that triggers the transition.
+ * @param nextState The state to transition to.
+ * @param action    The action to execute when the transition is triggered.
+ * @return this
+ */
+public <E> StateMachine<S, C> addTransition(S state, Class<E> eventType, S nextState,
+        BiConsumer<C, E> action) {
+    transitions.put(
+            new TransitionKey<>(state, eventType),
+            new TransitionValue<>(nextState,
+                    (context, event) -> action.accept(context, eventType.cast(event))));
+    return this;
+}
+```
+
+**Notice** that now, we **can't add** a `transition(S, Class<E1>)->(S, E2, C)` where `E1 != E2`, ensuring that the event type in the key is the same as the event type in the value.
+
+Also **notice** that we are **wrapping the action** in a *lambda* that casts the event to the correct type, so we can store it as an `Object` in the map, but still having `type safety and expected behavior when retrieving it.`
+
+#### Retrieving a transition
+
+```java
+/**
+ * Retrieves the {@link TransitionValue} for a given state and event.
+ * 
+ * @param <E>   The type of the event.
+ * @param state The state to come from.
+ * @param event The event that triggers the transition.
+ * @return The transition value.
+ * @throws InvalidTransition if no transition is found for the given state and
+ *                           event.
+ */
+public <E> TransitionValue<S, E, C> getTransition(S state, E event) {
+    var transition = transitions.get(new TransitionKey<>(state, event.getClass()));
+    if (transition == null) {
+        throw new InvalidTransition(
+                "No transition found for state: " + state + " and event: " + event);
+    }
+
+    return new TransitionValue<>(
+            transition.state(),
+            (context, typedEvent) -> transition.action().accept(context, typedEvent));
+}
+```
+
+#### Handling a transition
+
+```java
+/**
+ * Handles the transition for a given state and event. Executes the action
+ * associated with the transition and returns the next state.
+ * 
+ * @param state   The state to come from.
+ * @param event   The event object that triggers the transition.
+ * @param context The context to pass to the action.
+ * @return The next state.
+ */
+public <E> S handle(S state, E event, C context) {
+    var transition = getTransition(state, event);
+    transition.action().accept(context, event);
+    return transition.state();
+}
+```
 
 ### State Registration
 
