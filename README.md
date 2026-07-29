@@ -2,10 +2,10 @@
 
 - [Table of Contents](#table-of-contents)
 - [Project Overview](#project-overview)
-  - [Uml Diagram](#uml-diagram)
   - [Car Entity](#car-entity)
+  - [Car State Enum and Interface](#car-state-enum-and-interface)
 - [State Modeling](#state-modeling)
-  - [CarStateType as Enum + Factory](#carstatetype-as-enum--factory)
+  - [State Beans and Service Lookup](#state-beans-and-service-lookup)
   - [Implemented Transitions](#implemented-transitions)
 - [API Endpoints](#api-endpoints)
 - [Project Structure](#project-structure)
@@ -24,11 +24,7 @@ The domain models a car transmission behavior where each driving mode is represe
 - `MEDIUM_GEAR`
 - `HIGH_GEAR`
 
-Instead of using large `if/else` or `switch` blocks, transitions are delegated to state classes.
-
-### Uml Diagram
-
-![State Design Pattern UML](img/state-design-pattern.svg)
+Instead of using large `if/else` or `switch` blocks, transitions are delegated to **state classes** managed by the Spring container.
 
 ### Car Entity
 
@@ -38,28 +34,108 @@ The `Car` entity stores:
 - `color`
 - `brand`
 - `model`
-- `currentStateType`
+- `currentStateType` (enum)
 
 When a car is created, it starts in `STOPPED`.
 
-`accelerate()` and `decelerate()` call the current state's behavior:
+### Car State Enum and Interface
 
-- `currentStateType.getStateInstance().accelerate(this)`
-- `currentStateType.getStateInstance().decelerate(this)`
+The `CarStateType` enum defines the possible states, which is used for persisting the current state in the database:
+
+```java
+public enum CarStateType {
+    REVERSE,STOPPED,LOW_GEAR,MEDIUM_GEAR,HIGH_GEAR;
+}
+```
+
+However, the actual behavior is implemented in the `CarState` interface and its concrete implementations:
+
+```java
+public interface CarState {
+    /** guard for checking if the car is in the correct state */
+    default void guardCurrentState(Car car) {
+        if (car.getCurrentStateType() != getStateName()) {
+            throw new IllegalStateException("Invalid state transition from "
+                    + car.getCurrentStateType() + " to " + getStateName());
+        }
+    }
+
+    void accelerate(Car car);
+
+    void decelerate(Car car);
+
+    CarStateType getStateName(); // Corresponding enum value for this state
+}
+```
+
+> [!NOTE]
+> The **accelerate** and **decelerate** behaviors are delegated to a state bean, executed on the service layer. Which you can see that bellow.
 
 ## State Modeling
 
-### CarStateType as Enum + Factory
+### State Beans and Service Lookup
 
-`CarStateType` is intentionally used for two roles:
+Each transmission state is implemented as a Spring bean:
 
-1. **Persisted identity**
-   - The current state is stored directly in the database as an enum value.
+- `Reverse`
+- `Stopped`
+- `LowGear`
+- `MediumGear`
+- `HighGear`
 
-2. **Behavior factory**
-   - Each enum constant returns its runtime `CarState` implementation via `getStateInstance()`.
+`CarStateConfig` exposes these beans and assembles a `Map<CarStateType, CarState>`:
 
-This keeps persistence simple and behavior polymorphic, and since the `CarState` implementations are stateless and simple, keeping `enum-as-factory` is pure and simple.
+```java
+@Configuration
+public class CarStateConfig {
+    @Bean
+    Map<CarStateType, CarState> carStateMap(Set<CarState> carStates) {
+        return carStates.stream()
+                .collect(Collectors.toMap(CarState::getStateName, Function.identity()));
+    }
+
+    @Bean
+    Reverse reverseState() { return new Reverse(); }
+
+    @Bean
+    Stopped stoppedState() { return new Stopped(); }
+    // ... continues
+}
+```
+
+`CarService` uses that map to find the correct state implementation for the car's current enum value, then calls `accelerate(...)` or `decelerate(...)` on that bean:
+
+```java
+@Service
+@RequiredArgsConstructor
+public class CarService {
+    private final CarRepository repository;
+    private final Map<CarStateType, CarState> map;
+
+    /** retrieve the corresponding state bean */
+    private CarState getCarStateOrThrow(CarStateType stateType) {
+        var carState = map.get(stateType);
+        if (carState == null) {
+            throw new RuntimeException("Car state not found for type: " + stateType);
+        }
+        return carState;
+    }
+
+    public Car accelerateCar(Long id) {
+        var car = findCarByIdOrThrow(id);
+        getCarStateOrThrow(car.getCurrentStateType()).accelerate(car);
+        return repository.save(car);
+    }
+
+    public Car decelerateCar(Long id) {
+        var car = findCarByIdOrThrow(id);
+        getCarStateOrThrow(car.getCurrentStateType()).decelerate(car);
+        return repository.save(car);
+    }
+
+    /** other methods */
+}
+```
 
 ### Implemented Transitions
 
@@ -118,6 +194,7 @@ state-design-pattern/
 ├── src/
 │   ├── main/
 │   │   ├── java/com/example/state_design_pattern/
+│   │   │   ├── config/CarStateConfig.java
 │   │   │   ├── controller/CarController.java
 │   │   │   ├── domain/car/
 │   │   │   │   ├── Car.java
