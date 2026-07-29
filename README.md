@@ -2,11 +2,14 @@
 
 This project have the **objective** of demonstrating different approaches to implementing the **State Design Pattern** in a Spring Boot REST API.
 
-Each approach is implemented in a different branch, listed here in order of implementation and complexity (complex events, actions, etc.). Each implementation has its own `README.md` describing the implementation details, how to run and etc.
-- `OOP`: 
+Each approach is implemented in a different branch, listed here in order of complexity (complex events, actions, etc.). Each implementation has its own `README.md` describing the implementation details, how to run and etc.
+- `OOP+factory`: 
   - Object-Oriented Programming approach with a `Car` class and a `CarState` interface with concrete implementations for each state.
   - The **transitions are simple** and has no action associated with them, except transitioning to another state.
   - It uses a simple `Factory` for states logic, which is not the best approach but it's good enough to demonstrate the pattern.
+- `OOP`:
+  - The difference from the `OOP+factory` approach is that it **doesn't use a factory** for state logic
+  - The concrete state classes are `singleton beans`, mapped using a `Map<StateEnum, State>` and injected on the `Service` class.
 - `SM`: 
   - Second implementation using a **Abstract State Machine**.
   - It steps up the complexity by introducing **actions** associated with transitions and a common **context**.
