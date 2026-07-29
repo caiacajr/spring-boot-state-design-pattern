@@ -3,9 +3,16 @@ package com.example.state_design_pattern.domain.car.states;
 import com.example.state_design_pattern.domain.car.Car;
 
 public interface CarState {
-    public abstract void accelerate(Car car);
+    default void guardCurrentState(Car car) {
+        if (car.getCurrentStateType() != getStateName()) {
+            throw new IllegalStateException("Invalid state transition from "
+                    + car.getCurrentStateType() + " to " + getStateName());
+        }
+    }
 
-    public abstract void decelerate(Car car);
+    void accelerate(Car car);
 
-    public abstract CarStateType getStateName();
+    void decelerate(Car car);
+
+    CarStateType getStateName();
 }
