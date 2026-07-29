@@ -44,10 +44,6 @@ public class Car {
         this.currentStateType = CarStateType.STOPPED;
     }
 
-    public void accelerate() { currentStateType.getStateInstance().accelerate(this); }
-
-    public void decelerate() { currentStateType.getStateInstance().decelerate(this); }
-
     public CarResponseDTO toCarResponseDTO() {
         return new CarResponseDTO(id, color, brand, model, currentStateType);
     }
